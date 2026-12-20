@@ -5,6 +5,8 @@ owner: payments
 description: Pedidos aceitos pelo checkout, um registro por pedido.
 table: orders
 primary_key: order_id
+clone:
+  exclude_tables: [orders_quarantine]   # guarda o registro bruto (com PII) em JSON
 quality:
   max_bad_ratio: 0.05        # acima disso o lote inteiro é bloqueado
   freshness_hours: 72        # created_at mais antigo aceito no lote

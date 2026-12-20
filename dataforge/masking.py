@@ -53,10 +53,16 @@ def load_contract(name: str) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
+EXCLUDE = "__exclude__"
+
+
 def rules_from_contracts(contracts: list[dict]) -> dict[str, dict[str, str]]:
-    """{tabela: {coluna: regra}}"""
+    """{tabela: {coluna: regra}}. Tabelas em clone.exclude_tables (ex.: quarentena com o registro
+    bruto em JSON) vão só com a estrutura, sem linhas: não há como mascarar campo a campo."""
     out: dict[str, dict[str, str]] = {}
     for c in contracts:
+        for t in c.get("clone", {}).get("exclude_tables", []):
+            out[t] = {EXCLUDE: "1"}
         table = c.get("table", c["dataset"])
         for col in c["columns"]:
             if col.get("classification") == "pii":
@@ -80,9 +86,12 @@ def clone_mysql(src_conn, dst_conn, rules: dict[str, dict[str, str]], masker: Ma
             s.execute(f"SHOW CREATE TABLE `{t}`")
             d.execute(f"DROP TABLE IF EXISTS `{t}`")
             d.execute(s.fetchone()[1])
+            masks = rules.get(t, {})
+            if EXCLUDE in masks:
+                stats[t] = {"rows": 0, "excluded": True}
+                continue
             s.execute(f"SELECT * FROM `{t}`")
             cols = [c[0] for c in s.description]
-            masks = rules.get(t, {})
             n = 0
             while rows := s.fetchmany(batch):
                 out = [tuple(masker.mask(masks[c], v) if c in masks else v for c, v in zip(cols, r)) for r in rows]
@@ -109,6 +118,9 @@ def clone_postgres(src_conn, dst_conn, rules, masker: Masker, batch: int = 1000)
         dst_conn.execute(f'CREATE TABLE "{t}" ({ddl})')
         names = [c[0] for c in cols]
         masks = rules.get(t, {})
+        if EXCLUDE in masks:
+            stats[t] = {"rows": 0, "excluded": True}
+            continue
         n = 0
         with src_conn.cursor(name=f"clone_{t}") as cur:
             cur.execute(f'SELECT * FROM "{t}"')
@@ -129,6 +141,9 @@ def clone_mongo(src_db, dst_db, rules, masker: Masker, batch: int = 1000) -> dic
             continue
         masks = rules.get(coll, {})
         dst_db[coll].drop()
+        if EXCLUDE in masks:
+            stats[coll] = {"rows": 0, "excluded": True}
+            continue
         buf, n = [], 0
         for doc in src_db[coll].find():
             for f, rule in masks.items():

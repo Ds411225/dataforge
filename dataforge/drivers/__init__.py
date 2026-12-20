@@ -56,6 +56,7 @@ class MySQLDriver:
 
     def drop(self, c: Cluster, db: str) -> None:
         with self.admin(c) as conn, conn.cursor() as cur:
+            cur.execute("SET SESSION lock_wait_timeout = 15")
             cur.execute(f"DROP DATABASE IF EXISTS `{_safe(db)}`")
             cur.execute("DROP USER IF EXISTS %s@'%%'", (f"mon_{db[:24]}",))
 

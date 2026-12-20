@@ -5,3 +5,4 @@ reports/*.json
 .terraform/
 *.tfstate*
 .venv/
+dataops/data/
