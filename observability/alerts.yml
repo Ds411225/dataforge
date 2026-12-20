@@ -1,0 +1,31 @@
+groups:
+  - name: dataforge-slo
+    rules:
+      # SLO: 99% dos bancos dev/stg prontos em menos de 60 s (janela 1h)
+      - record: dataforge:provision_under_60s:ratio_1h
+        expr: |
+          sum(rate(dataforge_provision_seconds_bucket{le="60"}[1h]))
+          / sum(rate(dataforge_provision_seconds_count[1h]))
+      - alert: DataForgeProvisioningSlow
+        expr: dataforge:provision_under_60s:ratio_1h < 0.99
+        for: 15m
+        labels: {severity: warning, team: platform}
+        annotations:
+          summary: "Menos de 99% dos bancos ficaram prontos em 60 s"
+          runbook: https://github.com/Ds411225/dataforge#runbooks
+      - alert: DataForgeProvisioningFailures
+        expr: increase(dataforge_provision_failures_total[30m]) > 2
+        labels: {severity: critical, team: platform}
+        annotations:
+          summary: "{{ $value }} provisionamentos falharam (com rollback) em 30 min: cluster {{ $labels.engine }} com problema?"
+      - alert: DataForgeRetriesHigh
+        expr: sum by (engine) (rate(dataforge_provision_retries_total[10m])) > 0.1
+        for: 10m
+        labels: {severity: warning, team: platform}
+        annotations:
+          summary: "Retries de provisionamento altos em {{ $labels.engine }}: degradação no pool de clusters"
+      - alert: DataForgePolicyDenialSpike
+        expr: sum(increase(dataforge_policy_denials_total[1h])) > 20
+        labels: {severity: info, team: platform}
+        annotations:
+          summary: "Muitos pedidos barrados: documentação/template do Backstage pode estar confusa"

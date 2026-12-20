@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from enum import Enum
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,29}$")
 
 
-class State(str, Enum):
+class State(StrEnum):
     REQUESTED = "REQUESTED"
     AWAITING_APPROVAL = "AWAITING_APPROVAL"
     PROVISIONING = "PROVISIONING"

@@ -52,7 +52,8 @@ def evaluate(req: DatabaseRequest, existing: list[dict], cfg: PolicyConfig) -> l
                                message=f"dados pii exigem backup_retention_days >= {cfg.pii_min_backup_days}"))
         if req.environment == "dev":
             v.append(Violation(rule="lgpd.pii_in_dev",
-                               message="dados pii não podem ir para dev; use um clone mascarado (POST /databases/{id}/clone)"))
+                               message="dados pii não podem ir para dev; use um clone mascarado "
+                                       "(POST /databases/{id}/clone)"))
 
     if req.environment == "dev" and req.plan == "large":
         v.append(Violation(rule="finops.dev_size", message="dev permite no máximo o plano medium"))

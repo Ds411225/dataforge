@@ -76,6 +76,10 @@ def all_contracts() -> list[dict]:
 
 
 # --------------------------------------------------------------------- cópia por engine
+def _mask_row(masker: Masker, masks: dict[str, str], cols: list[str], row) -> tuple:
+    return tuple(masker.mask(masks[c], v) if c in masks else v for c, v in zip(cols, row, strict=True))
+
+
 def clone_mysql(src_conn, dst_conn, rules: dict[str, dict[str, str]], masker: Masker, batch: int = 1000) -> dict:
     stats = {}
     with src_conn.cursor() as s, dst_conn.cursor() as d:
@@ -94,7 +98,7 @@ def clone_mysql(src_conn, dst_conn, rules: dict[str, dict[str, str]], masker: Ma
             cols = [c[0] for c in s.description]
             n = 0
             while rows := s.fetchmany(batch):
-                out = [tuple(masker.mask(masks[c], v) if c in masks else v for c, v in zip(cols, r)) for r in rows]
+                out = [_mask_row(masker, masks, cols, r) for r in rows]
                 ph = ",".join(["%s"] * len(cols))
                 d.executemany(f"INSERT INTO `{t}` ({','.join(f'`{c}`' for c in cols)}) VALUES ({ph})", out)
                 n += len(rows)
@@ -125,7 +129,7 @@ def clone_postgres(src_conn, dst_conn, rules, masker: Masker, batch: int = 1000)
         with src_conn.cursor(name=f"clone_{t}") as cur:
             cur.execute(f'SELECT * FROM "{t}"')
             while rows := cur.fetchmany(batch):
-                out = [tuple(masker.mask(masks[c], v) if c in masks else v for c, v in zip(names, r)) for r in rows]
+                out = [_mask_row(masker, masks, names, r) for r in rows]
                 with dst_conn.cursor() as w:
                     w.executemany(f'INSERT INTO "{t}" ({",".join(chr(34) + c + chr(34) for c in names)}) '
                                   f'VALUES ({",".join(["%s"] * len(names))})', out)

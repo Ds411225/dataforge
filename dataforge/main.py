@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -30,13 +31,15 @@ def build_engine() -> Engine:
         team_monthly_budget_usd={"payments": 600.0, "risk": 500.0}))
 
 
-app = FastAPI(title="DataForge", version="1.0.0",
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if getattr(app.state, "engine", None) is None:
+        app.state.engine = build_engine()
+    yield
+
+
+app = FastAPI(title="DataForge", version="1.0.0", lifespan=lifespan,
               description="DBaaS self-service: MySQL, PostgreSQL e MongoDB sob demanda com guardrails")
-
-
-@app.on_event("startup")
-def _startup() -> None:
-    app.state.engine = build_engine()
 
 
 def eng(request: Request) -> Engine:

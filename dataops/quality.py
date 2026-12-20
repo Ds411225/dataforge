@@ -3,20 +3,20 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 
 def parse_ts(value: str) -> datetime:
     dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 class ContractValidator:
     def __init__(self, contract: dict, now: datetime | None = None) -> None:
         self.contract = contract
         self.cols = contract["columns"]
-        self.now = now or datetime.now(timezone.utc)
+        self.now = now or datetime.now(UTC)
         self.patterns = {c["name"]: re.compile(c["pattern"]) for c in self.cols if c.get("pattern")}
         q = contract.get("quality", {})
         self.max_bad_ratio = float(q.get("max_bad_ratio", 0.0))

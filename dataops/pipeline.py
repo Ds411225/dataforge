@@ -16,7 +16,7 @@ import hashlib
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -132,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report", type=Path)
     a = ap.parse_args(argv)
     rep = run(a.contract, a.batch, a.mysql, a.postgres)
-    rep["finished_at"] = datetime.now(timezone.utc).isoformat()
+    rep["finished_at"] = datetime.now(UTC).isoformat()
     out = json.dumps(rep, indent=2, ensure_ascii=False, default=str)
     if a.report:
         a.report.parent.mkdir(parents=True, exist_ok=True)

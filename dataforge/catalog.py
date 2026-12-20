@@ -32,9 +32,9 @@ class Offering:
 
 def _plans(prefix: str, base_cost: float) -> dict[str, Plan]:
     return {
-        "small": Plan("small", 0.5, 2, 20, 50, round(base_cost, 2), f"db.t4g.small"),
-        "medium": Plan("medium", 2, 8, 100, 200, round(base_cost * 4.2, 2), f"db.m7g.large"),
-        "large": Plan("large", 4, 16, 500, 800, round(base_cost * 9.8, 2), f"db.r7g.xlarge"),
+        "small": Plan("small", 0.5, 2, 20, 50, round(base_cost, 2), "db.t4g.small"),
+        "medium": Plan("medium", 2, 8, 100, 200, round(base_cost * 4.2, 2), "db.m7g.large"),
+        "large": Plan("large", 4, 16, 500, 800, round(base_cost * 9.8, 2), "db.r7g.xlarge"),
     }
 
 

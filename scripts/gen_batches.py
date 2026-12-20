@@ -9,7 +9,7 @@ from __future__ import annotations
 import csv
 import random
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 FIRST = ["Rafael", "Juliana", "Pedro", "Camila", "Lucas", "Beatriz", "Mateus", "Larissa", "Thiago", "Fernanda"]
@@ -50,11 +50,11 @@ def corrupt(rng: random.Random, row: dict, now: datetime) -> dict:
 
 def build(path: Path, n: int, bad_ratio: float, seed: int, start_id: int, dup: int = 0) -> None:
     rng = random.Random(seed)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     customers = []
     for k in range(400):
-        f, l = rng.choice(FIRST), rng.choice(LAST)
-        customers.append((f"C{seed:02d}{k:06d}", f"{f} {l}", f"{f.lower()}.{l.lower()}{k}@exemplo.com.br",
+        first, last = rng.choice(FIRST), rng.choice(LAST)
+        customers.append((f"C{seed:02d}{k:06d}", f"{first} {last}", f"{first.lower()}.{last.lower()}{k}@exemplo.com.br",
                           f"+55 51 9{rng.randint(1000, 9999)}-{rng.randint(1000, 9999)}"))
     rows = [good_row(rng, start_id + i, now, customers) for i in range(n)]
     for i in rng.sample(range(n), int(n * bad_ratio)):

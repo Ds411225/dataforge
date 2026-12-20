@@ -1,0 +1,11 @@
+fastapi>=0.115
+uvicorn>=0.34
+pydantic>=2.10
+pyyaml>=6.0
+httpx>=0.28
+pymysql>=1.1.1
+pymongo>=4.10
+psycopg[binary]>=3.2
+psycopg2-binary>=2.9.10
+prometheus-client>=0.21
+ansible>=11,<12

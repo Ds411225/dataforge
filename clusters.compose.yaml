@@ -1,0 +1,41 @@
+# Pool de clusters do docker-compose / CI. host = visto pela API; vault_host = visto pelo Vault.
+clusters:
+  - name: mysql-a
+    engine: mysql
+    host: 127.0.0.1
+    port: 3306
+    vault_host: mysql
+    vault_port: 3306
+    admin_user: root
+    admin_password_env: MYSQL_ROOT_PASSWORD
+  - name: mysql-b
+    engine: mysql
+    host: 127.0.0.1
+    port: 3307
+    vault_host: mysql-b
+    vault_port: 3306
+    admin_user: root
+    admin_password_env: MYSQL_ROOT_PASSWORD
+  - name: mysql-legacy        # fora do ar de propósito: usado no teste de falha/rollback
+    engine: mysql
+    host: 127.0.0.1
+    port: 3399
+    admin_user: root
+    admin_password_env: MYSQL_ROOT_PASSWORD
+    environments: []
+  - name: pg-a
+    engine: postgres
+    host: 127.0.0.1
+    port: 5432
+    vault_host: postgres
+    vault_port: 5432
+    admin_user: postgres
+    admin_password_env: PG_ADMIN_PASSWORD
+  - name: mongo-a
+    engine: mongodb
+    host: 127.0.0.1
+    port: 27017
+    vault_host: mongo
+    vault_port: 27017
+    admin_user: root
+    admin_password_env: MONGO_ROOT_PASSWORD
