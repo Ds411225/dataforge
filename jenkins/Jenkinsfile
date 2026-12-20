@@ -1,0 +1,88 @@
+// Pipeline de autosserviço: pedido de banco (dev/stg direto; prod com aprovação e Terraform)
+@Library('dataforge') _
+
+pipeline {
+  agent any
+  options { timestamps(); timeout(time: 30, unit: 'MINUTES'); disableConcurrentBuilds(abortPrevious: false) }
+  parameters {
+    string(name: 'DB_NAME', description: 'nome lógico (snake_case)')
+    string(name: 'TEAM', description: 'time dono (snake_case)')
+    choice(name: 'ENGINE', choices: ['mysql', 'postgres', 'mongodb'])
+    choice(name: 'PLAN', choices: ['small', 'medium', 'large'])
+    choice(name: 'ENVIRONMENT', choices: ['dev', 'stg', 'prod'])
+    choice(name: 'CLASSIFICATION', choices: ['internal', 'public', 'confidential', 'pii'])
+    string(name: 'BACKUP_DAYS', defaultValue: '1')
+    booleanParam(name: 'HIGH_AVAILABILITY', defaultValue: false)
+  }
+  environment {
+    DATAFORGE_URL = 'http://dataforge-api:8080'
+  }
+  stages {
+    stage('Guardrails (dry-run)') {
+      steps {
+        script {
+          env.REQ = groovy.json.JsonOutput.toJson([
+            name: params.DB_NAME, team: params.TEAM, engine: params.ENGINE, plan: params.PLAN,
+            environment: params.ENVIRONMENT, data_classification: params.CLASSIFICATION,
+            backup_retention_days: params.BACKUP_DAYS as int, high_availability: params.HIGH_AVAILABILITY,
+          ])
+          def check = dataforge.call('POST', '/policy/check', env.REQ)
+          echo "Custo estimado: US\$ ${check.monthly_cost_usd}/mês"
+          if (!check.allowed) {
+            check.violations.each { echo "❌ ${it.rule}: ${it.message}" }
+            error('Pedido barrado pelos guardrails')
+          }
+        }
+      }
+    }
+    stage('Solicitar') {
+      steps {
+        script {
+          def rec = dataforge.call('POST', '/databases', env.REQ, "jenkins-${env.BUILD_TAG}")
+          env.DB_ID = rec.id
+          currentBuild.description = "${rec.id} (${params.ENGINE}/${params.ENVIRONMENT})"
+        }
+      }
+    }
+    stage('Aprovação (prod)') {
+      when { expression { params.ENVIRONMENT == 'prod' } }
+      steps {
+        script {
+          def approver = input(message: "Aprovar ${params.DB_NAME} em PROD?", ok: 'Aprovar',
+                               submitterParameter: 'APPROVER', submitter: 'dba-leads,platform-leads')
+          def rec = dataforge.call('POST', "/databases/${env.DB_ID}/approve", '{}', null, approver)
+          if (rec.state != 'PLANNED') { error("Plano falhou: ${rec.error}") }
+          writeJSON file: 'infra/aws/request.auto.tfvars.json', json: readJSON(text: groovy.json.JsonOutput.toJson(rec.artifacts.terraform))
+        }
+      }
+    }
+    stage('Terraform apply (prod)') {
+      when { expression { params.ENVIRONMENT == 'prod' } }
+      steps {
+        withCredentials([[$class: 'AmazonWebServicesCredentialsBinding', credentialsId: 'aws-dataforge-prod']]) {
+          dir('infra/aws') {
+            sh 'terraform init -input=false && terraform plan -input=false -out=tfplan && terraform apply -input=false tfplan'
+          }
+        }
+      }
+    }
+    stage('Aguardar READY') {
+      when { expression { params.ENVIRONMENT != 'prod' } }
+      steps {
+        script {
+          def rec = dataforge.waitReady(env.DB_ID, 300)
+          echo "✅ ${rec.endpoint} pronto em ${rec.ready_seconds}s"
+        }
+      }
+    }
+    stage('Smoke test com credencial dinâmica') {
+      when { expression { params.ENVIRONMENT != 'prod' } }
+      steps {
+        sh 'python3 scripts/smoke.py --api "$DATAFORGE_URL" --id "$DB_ID"'
+      }
+    }
+  }
+  post {
+    failure { echo "Pedido ${env.DB_ID ?: '-'} falhou: veja /audit?db_id=${env.DB_ID ?: ''}" }
+  }
+}

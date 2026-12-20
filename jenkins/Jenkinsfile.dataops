@@ -1,0 +1,31 @@
+// Pipeline DataOps: migrations + quality gate + publicação. Dispara a cada novo lote no bucket de landing.
+pipeline {
+  agent any
+  options { timestamps(); timeout(time: 20, unit: 'MINUTES') }
+  parameters {
+    string(name: 'BATCH', description: 'caminho do CSV do lote')
+    string(name: 'ORDERS_DB_ID', description: 'id DataForge do banco operacional (MySQL)')
+    string(name: 'ANALYTICS_DB_ID', description: 'id DataForge do banco analítico (PostgreSQL)')
+  }
+  environment { DATAFORGE_URL = 'http://dataforge-api:8080' }
+  stages {
+    stage('Testes do contrato') {
+      steps { sh 'python3 -m pytest -q tests/test_quality.py tests/test_migrate.py' }
+    }
+    stage('Executar pipeline') {
+      steps {
+        script {
+          // credenciais dinâmicas (Vault, TTL 1h): nada de senha fixa no Jenkins
+          def rc = sh(returnStatus: true, script: '''
+            python3 scripts/run_pipeline.py --api "$DATAFORGE_URL" \
+              --orders "$ORDERS_DB_ID" --analytics "$ANALYTICS_DB_ID" \
+              --batch "$BATCH" --report "reports/${BUILD_TAG}.json"
+          ''')
+          archiveArtifacts artifacts: "reports/${env.BUILD_TAG}.json"
+          if (rc == 3) { unstable('Quality gate bloqueou o lote: registros em orders_quarantine') }
+          else if (rc != 0) { error("pipeline falhou (rc=${rc})") }
+        }
+      }
+    }
+  }
+}

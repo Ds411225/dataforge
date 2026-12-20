@@ -1,0 +1,7 @@
+# Trecho do app-config do Backstage: proxy para a API do DataForge
+proxy:
+  endpoints:
+    /dataforge:
+      target: http://dataforge-api:8080
+      changeOrigin: true
+      allowedHeaders: [x-user, idempotency-key]

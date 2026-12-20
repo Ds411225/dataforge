@@ -1,0 +1,104 @@
+# Backstage Software Template: o formulário "Solicitar banco de dados" do portal do desenvolvedor.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: dataforge-request-database
+  title: Solicitar banco de dados (DataForge)
+  description: MySQL, PostgreSQL ou MongoDB em minutos, com guardrails, backup e credenciais dinâmicas (Vault).
+  tags: [database, dbaas, platform, self-service]
+spec:
+  owner: group:platform
+  type: resource
+  parameters:
+    - title: O banco
+      required: [name, team, engine]
+      properties:
+        name:
+          title: Nome lógico
+          type: string
+          pattern: "^[a-z][a-z0-9_]{2,29}$"
+          ui:help: "snake_case, ex.: ledger, orders_history"
+        team:
+          title: Time dono
+          type: string
+          ui:field: OwnerPicker
+          ui:options: { catalogFilter: { kind: Group } }
+        engine:
+          title: Engine
+          type: string
+          enum: [postgres, mysql, mongodb]
+          enumNames: ["PostgreSQL 16", "MySQL 8.4", "MongoDB 7"]
+        plan:
+          title: Plano
+          type: string
+          enum: [small, medium, large]
+          default: small
+    - title: Ambiente e dados
+      required: [environment, data_classification]
+      properties:
+        environment:
+          title: Ambiente
+          type: string
+          enum: [dev, stg, prod]
+          default: dev
+        data_classification:
+          title: Classificação dos dados (LGPD)
+          type: string
+          enum: [public, internal, confidential, pii]
+          default: internal
+          ui:help: "pii não pode ir para dev: use um clone mascarado"
+        backup_retention_days:
+          title: Retenção de backup (dias)
+          type: integer
+          default: 1
+        high_availability:
+          title: Alta disponibilidade (Multi-AZ)
+          type: boolean
+          default: false
+  steps:
+    - id: check
+      name: Validar guardrails (dry-run)
+      action: http:backstage:request
+      input:
+        method: POST
+        path: /proxy/dataforge/policy/check
+        headers: { content-type: application/json }
+        body:
+          name: ${{ parameters.name }}
+          team: ${{ parameters.team | parseEntityRef | pick('name') }}
+          engine: ${{ parameters.engine }}
+          plan: ${{ parameters.plan }}
+          environment: ${{ parameters.environment }}
+          data_classification: ${{ parameters.data_classification }}
+          backup_retention_days: ${{ parameters.backup_retention_days }}
+          high_availability: ${{ parameters.high_availability }}
+    - id: request
+      name: Solicitar ao DataForge
+      if: ${{ steps.check.output.body.allowed }}
+      action: http:backstage:request
+      input:
+        method: POST
+        path: /proxy/dataforge/databases
+        headers:
+          content-type: application/json
+          x-user: ${{ user.entity.metadata.name }}
+          idempotency-key: backstage-${{ context.task.id }}
+        body:
+          name: ${{ parameters.name }}
+          team: ${{ parameters.team | parseEntityRef | pick('name') }}
+          engine: ${{ parameters.engine }}
+          plan: ${{ parameters.plan }}
+          environment: ${{ parameters.environment }}
+          data_classification: ${{ parameters.data_classification }}
+          backup_retention_days: ${{ parameters.backup_retention_days }}
+          high_availability: ${{ parameters.high_availability }}
+  output:
+    text:
+      - title: Resultado
+        content: |
+          {% if steps.check.output.body.allowed %}
+          Pedido **${{ steps.request.output.body.id }}** aceito (custo estimado US$ ${{ steps.check.output.body.monthly_cost_usd }}/mês).
+          Acompanhe em /databases/${{ steps.request.output.body.id }}. Credenciais: POST /databases/{id}/credentials (Vault, TTL 1h).
+          {% else %}
+          Pedido barrado pelos guardrails: ${{ steps.check.output.body.violations | dump }}
+          {% endif %}

@@ -1,0 +1,31 @@
+# Jenkins Configuration as Code: Jenkins sobe pronto, com a shared library e os dois jobs.
+jenkins:
+  systemMessage: "DataForge: autosserviço de bancos de dados"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy: loggedInUsersCanDoAnything
+unclassified:
+  globalLibraries:
+    libraries:
+      - name: dataforge
+        defaultVersion: main
+        implicit: false
+        retriever:
+          modernSCM:
+            scm:
+              git:
+                remote: https://github.com/Ds411225/dataforge.git
+            libraryPath: jenkins/
+jobs:
+  - script: |
+      pipelineJob('dataforge-request-database') {
+        definition { cpsScm { scm { git { remote { url('https://github.com/Ds411225/dataforge.git') }; branch('main') } }; scriptPath('jenkins/Jenkinsfile') } }
+      }
+      pipelineJob('dataforge-dataops-orders') {
+        definition { cpsScm { scm { git { remote { url('https://github.com/Ds411225/dataforge.git') }; branch('main') } }; scriptPath('jenkins/Jenkinsfile.dataops') } }
+      }

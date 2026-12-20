@@ -1,0 +1,29 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: dataforge
+  description: DBaaS self-service (MySQL, PostgreSQL, MongoDB) com guardrails e credenciais dinâmicas
+  annotations:
+    github.com/project-slug: Ds411225/dataforge
+    prometheus.io/rule: dataforge_provision_seconds
+  tags: [platform, dbaas, python, fastapi]
+  links:
+    - url: https://github.com/Ds411225/dataforge
+      title: Repositório
+spec:
+  type: service
+  lifecycle: production
+  owner: group:platform
+  providesApis: [dataforge-api]
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: dataforge-api
+  description: API REST de autosserviço de bancos de dados
+spec:
+  type: openapi
+  lifecycle: production
+  owner: group:platform
+  definition:
+    $text: http://dataforge-api:8080/openapi.json
