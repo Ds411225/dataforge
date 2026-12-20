@@ -21,4 +21,4 @@
           - { db: "{{ db_name }}", role: read }
         update_password: on_create
         state: present
-      no_log: true
+      no_log: "{{ hide_secrets | default(true) | bool }}"

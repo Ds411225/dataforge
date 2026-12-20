@@ -46,7 +46,7 @@
         password: "{{ monitor_password }}"
         conn_limit: 3
         state: present
-      no_log: true
+      no_log: "{{ hide_secrets | default(true) | bool }}"
 
     - name: Monitoração herda pg_monitor
       community.postgresql.postgresql_membership:

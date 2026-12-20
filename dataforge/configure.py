@@ -40,6 +40,7 @@ class AnsibleConfigurator:
             "team": req["team"], "db_environment": req["environment"],
             "classification": req["data_classification"], "owner_email": req["owner_email"],
             "max_connections": get_plan(req["engine"], req["plan"]).max_connections,
+            "hide_secrets": os.environ.get("DATAFORGE_ANSIBLE_DEBUG") != "1",
             "monitor_password": os.environ.get("DATAFORGE_MONITOR_PASSWORD", "monitor-" + physical[-6:]),
         }
         playbook = self.playbook_dir / f"configure-{cluster.engine}.yml"

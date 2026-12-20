@@ -28,7 +28,7 @@
         resource_limits:
           MAX_USER_CONNECTIONS: 3
         state: present
-      no_log: true
+      no_log: "{{ hide_secrets | default(true) | bool }}"
 
     - name: Tabela de metadados (dono, time, classificação) para catálogo e auditoria
       community.mysql.mysql_query:
