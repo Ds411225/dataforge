@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import secrets as pysecrets
+import threading
 import time
 from typing import Protocol
 
@@ -53,6 +54,7 @@ class VaultSecrets:
         self.http = httpx.Client(base_url=addr.rstrip("/") + "/v1", headers={"X-Vault-Token": token}, timeout=10)
         self.mount, self.ttl, self.max_ttl = mount, ttl, max_ttl
         self._configured: set[str] = set()
+        self._lock = threading.Lock()
 
     def _req(self, method: str, path: str, **kw) -> dict:
         r = self.http.request(method, path, **kw)
@@ -63,9 +65,15 @@ class VaultSecrets:
     def _ensure_mount(self) -> None:
         mounts = self._req("GET", "/sys/mounts")
         if f"{self.mount}/" not in mounts.get("data", mounts):
-            self._req("POST", f"/sys/mounts/{self.mount}", json={"type": "database"})
+            r = self.http.post(f"/sys/mounts/{self.mount}", json={"type": "database"})
+            if r.status_code >= 400 and "already in use" not in r.text:
+                raise RuntimeError(f"vault mount: {r.status_code} {r.text[:200]}")
 
     def _ensure_connection(self, c: Cluster) -> str:
+        with self._lock:  # pedidos concorrentes não podem configurar o mesmo mount/conexão em paralelo
+            return self._ensure_connection_locked(c)
+
+    def _ensure_connection_locked(self, c: Cluster) -> str:
         conn = f"df-{c.name}"
         if conn in self._configured:
             return conn

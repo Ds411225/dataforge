@@ -101,7 +101,9 @@ def main() -> int:
     ready = [r for r in recs.values() if r["state"] == "READY"]
     times = sorted(r["ready_seconds"] for r in ready)
     check(f"{len(wanted)} bancos READY (3 engines)", len(ready) == len(wanted),
-          {n: r["state"] + (f" {r['error'][:160]}" if r["error"] else "") for n, r in recs.items()})
+          {n: r["state"] + (f" {r['error'][:700]}" if r["error"] else "") for n, r in recs.items()})
+    if len(ready) != len(wanted):
+        return finish(t_start)
     mysql_clusters = {r["cluster"] for r in recs.values() if r["engine"] == "mysql"}
     check("carga distribuída entre mysql-a e mysql-b", mysql_clusters == {"mysql-a", "mysql-b"}, sorted(mysql_clusters))
     report["provisioning"] = {"databases": len(ready), "wall_seconds": round(wall, 2),
@@ -247,6 +249,10 @@ def main() -> int:
     report["audit_events"] = len(audit)
     report["metrics_sample"] = {k: v for k, v in metric.items() if k.endswith("_total")}
 
+    return finish(t_start)
+
+
+def finish(t_start: float) -> int:
     report["checks"] = checks
     report["passed"] = sum(c["ok"] for c in checks)
     report["failed"] = sum(not c["ok"] for c in checks)

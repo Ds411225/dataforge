@@ -59,8 +59,10 @@ class AnsibleConfigurator:
             os.unlink(vars_file)
         recap = proc.stdout[proc.stdout.rfind("PLAY RECAP"):].strip()
         if proc.returncode != 0:
-            tail = (proc.stdout + proc.stderr)[-1500:]
-            raise ConfigureError(f"ansible falhou (rc={proc.returncode}): {tail}")
+            out = proc.stdout + proc.stderr
+            fatal = [ln for ln in out.splitlines() if ln.startswith(("fatal:", "ERROR!", "failed:"))]
+            detail = " | ".join(fatal)[:1200] or out[-1200:]
+            raise ConfigureError(f"ansible falhou (rc={proc.returncode}): {detail}")
         return {"playbook": playbook.name, "recap": recap}
 
 
