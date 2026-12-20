@@ -2,6 +2,8 @@
 
 [![ci](https://github.com/Ds411225/dataforge/actions/workflows/ci.yml/badge.svg)](https://github.com/Ds411225/dataforge/actions/workflows/ci.yml)
 
+![DataForge](docs/DataForge_Infografico.png)
+
 Plataforma de **autosserviço de bancos de dados** (Platform Engineering + DataOps): o time pede um
 MySQL, PostgreSQL ou MongoDB pelo **Backstage** ou pelo **Jenkins** e recebe um banco **pronto em
 segundos**: validado por guardrails, configurado por **Ansible**, com **credenciais dinâmicas do Vault**
