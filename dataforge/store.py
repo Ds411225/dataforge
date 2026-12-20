@@ -30,10 +30,6 @@ class Store:
 
     def create(self, req: dict, idem_key: str | None, monthly_cost: float, state: str) -> dict:
         with self._lock:
-            if idem_key:
-                row = self._db.execute("SELECT * FROM databases WHERE idempotency_key=?", (idem_key,)).fetchone()
-                if row:
-                    return self._row(row) | {"replayed": True}
             db_id = "db-" + uuid.uuid4().hex[:10]
             now = time.time()
             self._db.execute(
@@ -43,6 +39,10 @@ class Store:
                  json.dumps(req), monthly_cost, now, now),
             )
             return self.get(db_id)
+
+    def by_idempotency_key(self, key: str) -> dict | None:
+        row = self._db.execute("SELECT * FROM databases WHERE idempotency_key=?", (key,)).fetchone()
+        return self._row(row) if row else None
 
     def update(self, db_id: str, **fields: Any) -> dict:
         with self._lock:

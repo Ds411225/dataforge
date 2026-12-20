@@ -1,0 +1,4 @@
+clusters:
+  - {name: mysql-a, engine: mysql, host: 127.0.0.1, port: 3306, admin_user: root, admin_password_env: MYSQL_ROOT_PASSWORD}
+  - {name: mysql-down, engine: mysql, host: 127.0.0.1, port: 3399, admin_user: root, admin_password_env: MYSQL_ROOT_PASSWORD, environments: [chaos]}
+  - {name: pg-a, engine: postgres, host: 127.0.0.1, port: 5432, admin_user: postgres, admin_password_env: PG_ADMIN_PASSWORD}

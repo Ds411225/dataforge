@@ -1,0 +1,4 @@
+# Coleções usadas (já incluídas no pacote "ansible" 11.x do PyPI)
+community.mysql
+community.postgresql
+community.mongodb

@@ -37,7 +37,7 @@ class AnsibleConfigurator:
         extra = {
             "db_name": physical, "db_engine": cluster.engine, "db_host": cluster.host, "db_port": cluster.port,
             "admin_user": cluster.admin_user, "admin_password": cluster.admin_password,
-            "team": req["team"], "environment": req["environment"],
+            "team": req["team"], "db_environment": req["environment"],
             "classification": req["data_classification"], "owner_email": req["owner_email"],
             "max_connections": get_plan(req["engine"], req["plan"]).max_connections,
             "monitor_password": os.environ.get("DATAFORGE_MONITOR_PASSWORD", "monitor-" + physical[-6:]),

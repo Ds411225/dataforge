@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+artifacts/
+reports/*.json
+.terraform/
+*.tfstate*
+.venv/

@@ -1,0 +1,54 @@
+# Data contract: pedidos de pagamento (produtor: time payments; consumidores: risk, finance)
+dataset: orders
+version: 1.2.0
+owner: payments
+description: Pedidos aceitos pelo checkout, um registro por pedido.
+table: orders
+primary_key: order_id
+quality:
+  max_bad_ratio: 0.05        # acima disso o lote inteiro é bloqueado
+  freshness_hours: 72        # created_at mais antigo aceito no lote
+columns:
+  - name: order_id
+    type: string
+    required: true
+    unique: true
+    pattern: "^ORD-[0-9]{8}$"
+  - name: customer_id
+    type: string
+    required: true
+    classification: pii
+    masking: hash_id
+  - name: customer_email
+    type: string
+    required: true
+    classification: pii
+    masking: email
+    pattern: "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$"
+  - name: customer_name
+    type: string
+    required: true
+    classification: pii
+    masking: name
+  - name: customer_phone
+    type: string
+    required: false
+    classification: pii
+    masking: phone
+  - name: amount_brl
+    type: decimal
+    required: true
+    min: 0.01
+    max: 100000
+  - name: currency
+    type: string
+    required: true
+    allowed: [BRL, USD, EUR]
+  - name: status
+    type: string
+    required: true
+    allowed: [APPROVED, DECLINED, REFUNDED, CHARGEBACK]
+  - name: created_at
+    type: timestamp
+    required: true
+    not_future: true

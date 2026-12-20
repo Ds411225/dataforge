@@ -57,6 +57,7 @@ class MySQLDriver:
     def drop(self, c: Cluster, db: str) -> None:
         with self.admin(c) as conn, conn.cursor() as cur:
             cur.execute(f"DROP DATABASE IF EXISTS `{_safe(db)}`")
+            cur.execute("DROP USER IF EXISTS %s@'%%'", (f"mon_{db[:24]}",))
 
     def create_login(self, c: Cluster, db: str, user: str, password: str) -> None:
         with self.admin(c) as conn, conn.cursor() as cur:
@@ -106,6 +107,7 @@ class PostgresDriver:
         with self.admin(c) as conn:
             conn.execute(f'DROP DATABASE IF EXISTS "{_safe(db)}" WITH (FORCE)')
             conn.execute(f'DROP ROLE IF EXISTS "{_safe(db)}_owner"')
+            conn.execute(f'DROP ROLE IF EXISTS "mon_{db[:40]}"')
 
     def create_login(self, c: Cluster, db: str, user: str, password: str) -> None:
         from psycopg import sql
@@ -165,6 +167,8 @@ class MongoDriver:
             for u in client[_safe(db)].command("usersInfo").get("users", []):
                 client[db].command("dropUser", u["user"])
             client.drop_database(db)
+            if client.admin.command("usersInfo", f"mon_{db[:40]}")["users"]:
+                client.admin.command("dropUser", f"mon_{db[:40]}")
 
     def create_login(self, c: Cluster, db: str, user: str, password: str) -> None:
         with self.admin(c) as client:

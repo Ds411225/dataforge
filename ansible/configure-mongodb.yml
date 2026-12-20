@@ -1,0 +1,24 @@
+---
+# Configuração pós-criação de um banco MongoDB.
+- name: Configurar banco MongoDB provisionado pelo DataForge
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    community.mongodb.mongodb_user:
+      login_host: "{{ db_host }}"
+      login_port: "{{ db_port }}"
+      login_user: "{{ admin_user }}"
+      login_password: "{{ admin_password }}"
+      login_database: admin
+  tasks:
+    - name: Usuário de monitoração (mongodb_exporter) com clusterMonitor + read no banco
+      community.mongodb.mongodb_user:
+        database: admin
+        name: "mon_{{ db_name[:40] }}"
+        password: "{{ monitor_password }}"
+        roles:
+          - { db: admin, role: clusterMonitor }
+          - { db: "{{ db_name }}", role: read }
+        update_password: on_create
+        state: present
+      no_log: true

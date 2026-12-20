@@ -1,0 +1,61 @@
+---
+# Configuração pós-criação de um banco PostgreSQL.
+- name: Configurar banco PostgreSQL provisionado pelo DataForge
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    community.postgresql.postgresql_user: &login
+      login_host: "{{ db_host }}"
+      port: "{{ db_port }}"
+      login_user: "{{ admin_user }}"
+      login_password: "{{ admin_password }}"
+    community.postgresql.postgresql_db: *login
+    community.postgresql.postgresql_privs: *login
+    community.postgresql.postgresql_query: *login
+    community.postgresql.postgresql_membership: *login
+  tasks:
+    - name: Role dona do banco (NOLOGIN); credenciais dinâmicas do Vault herdam dela
+      community.postgresql.postgresql_user:
+        name: "{{ db_name }}_owner"
+        role_attr_flags: NOLOGIN
+        state: present
+
+    - name: Banco pertence à role dona, com limite de conexões do plano
+      community.postgresql.postgresql_db:
+        name: "{{ db_name }}"
+        owner: "{{ db_name }}_owner"
+        conn_limit: "{{ max_connections | string }}"
+        state: present
+
+    - name: Ninguém além da role dona conecta (revoga PUBLIC)
+      community.postgresql.postgresql_privs:
+        db: "{{ db_name }}"
+        type: database
+        privs: CONNECT,TEMPORARY
+        roles: PUBLIC
+        state: absent
+
+    - name: Schema public pertence à role dona
+      community.postgresql.postgresql_query:
+        login_db: "{{ db_name }}"
+        query: ALTER SCHEMA public OWNER TO "{{ db_name }}_owner"
+
+    - name: Usuário de monitoração (postgres_exporter)
+      community.postgresql.postgresql_user:
+        name: "mon_{{ db_name[:40] }}"
+        password: "{{ monitor_password }}"
+        conn_limit: 3
+        state: present
+      no_log: true
+
+    - name: Monitoração herda pg_monitor
+      community.postgresql.postgresql_membership:
+        groups: [pg_monitor]
+        target_roles: ["mon_{{ db_name[:40] }}"]
+        state: present
+
+    - name: Metadados do dono como COMMENT no banco
+      community.postgresql.postgresql_query:
+        query: >-
+          COMMENT ON DATABASE "{{ db_name }}" IS
+          'team={{ team }};env={{ db_environment }};classification={{ classification }};owner={{ owner_email }}'

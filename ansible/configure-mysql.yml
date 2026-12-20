@@ -1,0 +1,50 @@
+---
+# Configuração pós-criação de um banco MySQL (roda do controlador; funciona igual contra RDS).
+- name: Configurar banco MySQL provisionado pelo DataForge
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    community.mysql.mysql_db: &login
+      login_host: "{{ db_host }}"
+      login_port: "{{ db_port }}"
+      login_user: "{{ admin_user }}"
+      login_password: "{{ admin_password }}"
+    community.mysql.mysql_user: *login
+    community.mysql.mysql_query: *login
+  tasks:
+    - name: Garantir banco com charset utf8mb4
+      community.mysql.mysql_db:
+        name: "{{ db_name }}"
+        encoding: utf8mb4
+        collation: utf8mb4_unicode_ci
+        state: present
+
+    - name: Usuário de monitoração (mysqld_exporter), só leitura de métricas
+      community.mysql.mysql_user:
+        name: "mon_{{ db_name[:24] }}"
+        host: "%"
+        password: "{{ monitor_password }}"
+        priv: "*.*:PROCESS,REPLICATION CLIENT/{{ db_name }}.*:SELECT"
+        resource_limits:
+          MAX_USER_CONNECTIONS: 3
+        state: present
+      no_log: true
+
+    - name: Tabela de metadados (dono, time, classificação) para catálogo e auditoria
+      community.mysql.mysql_query:
+        login_db: "{{ db_name }}"
+        query:
+          - >-
+            CREATE TABLE IF NOT EXISTS _dataforge_info (
+              k VARCHAR(64) PRIMARY KEY, v VARCHAR(255) NOT NULL)
+          - >-
+            REPLACE INTO _dataforge_info (k, v) VALUES
+            ('team', %(team)s), ('environment', %(environment)s),
+            ('classification', %(classification)s), ('owner', %(owner)s),
+            ('max_connections', %(max_conn)s)
+        named_args:
+          team: "{{ team }}"
+          environment: "{{ db_environment }}"
+          classification: "{{ classification }}"
+          owner: "{{ owner_email }}"
+          max_conn: "{{ max_connections | string }}"
