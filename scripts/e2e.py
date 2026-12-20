@@ -260,6 +260,9 @@ def finish(t_start: float) -> int:
     out = ROOT / "reports" / "e2e.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str))
+    summary = {k: report.get(k) for k in ("provisioning", "credentials", "chaos", "prod", "masked_clone",
+                                          "audit_events", "metrics_sample")}
+    print("RESUMO " + json.dumps(summary, ensure_ascii=False, default=str))
     print(f"\n{report['passed']}/{len(checks)} verificações OK em {report['total_seconds']}s → {out}")
     return 0 if report["failed"] == 0 else 1
 

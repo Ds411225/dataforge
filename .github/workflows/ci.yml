@@ -46,7 +46,7 @@ jobs:
       VAULT_TOKEN: root
       DATAFORGE_CLUSTERS: clusters.compose.yaml
       DATAFORGE_MASKING_KEY: ${{ github.run_id }}-masking
-      DATAFORGE_ANSIBLE_DEBUG: "1"   # senhas de teste efêmeras; mostra o erro completo do Ansible
+      DATAFORGE_ANSIBLE_DEBUG: "1"  # senhas de teste efêmeras; mostra o erro completo do Ansible
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
